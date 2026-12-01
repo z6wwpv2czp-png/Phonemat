@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#121316">
+<title>PhoneMat – Stackmat Timer for csTimer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&family=Rubik:wght@500;700&family=Orbitron:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#121316; --body:#1c1e23; --body2:#24272e; --line:#30343c;
+    --text:#e9ebef; --muted:#8b919c;
+    --lcd:#0d1a12; --lcdText:#b8ffcf; --lcdDim:#1d3326;
+    --pad:#2a2d34; --padOn:#3a3f49; --red:#ff3b3b; --green:#2bff7a; --amber:#ffb341;
+    --accent:#4da3ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body{display:flex;flex-direction:column;overflow:hidden}
+  button{font:inherit;color:inherit;cursor:pointer}
+
+  /* top bar */
+  .top{display:flex;align-items:center;gap:10px;padding:12px 14px 6px}
+  .brand{font-weight:800;letter-spacing:.04em;font-size:15px}
+  .brand span{color:var(--muted);font-weight:600}
+  .spacer{flex:1}
+  .pill{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--body);
+    border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600}
+  .dot{width:9px;height:9px;border-radius:50%;background:#555}
+  .pill.on{border-color:#2a6b45;background:#13261b}
+  .pill.on .dot{background:var(--green);box-shadow:0 0 8px var(--green);animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.35}}
+  .pill.wait{border-color:#6b5222;background:#2a2213}
+  .pill.wait .dot{background:var(--amber);box-shadow:0 0 8px var(--amber);animation:blink 1s infinite}
+  .icon-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--body);
+    display:grid;place-items:center}
+
+  /* main stackmat body */
+  .mat{flex:1;display:flex;flex-direction:column;margin:6px 10px 12px;border-radius:28px;
+    background:linear-gradient(180deg,var(--body2),var(--body));border:1px solid var(--line);
+    padding:14px;gap:12px;min-height:0}
+  .lcd{text-align:center;position:relative;padding:4px 0;min-height:calc(min(19vw,26vh,170px)*1.05 + 24px);display:flex;flex-direction:column;justify-content:center}
+  .time{font-family:var(--timeFont,"Inter"),system-ui,sans-serif;font-weight:var(--timeWeight,700);
+    line-height:1.05;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+  .time.solving{font-size:min(11vw,14vh,90px) !important;color:#cfd3da;letter-spacing:.02em;font-weight:600}
+  .lcd.ready .time{color:var(--green)}
+  .lcd.hold .time{color:var(--red)}
+  .state{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);min-height:16px}
+  .fontSeg button{font-size:15px}
+  .stats{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);
+    font-variant-numeric:tabular-nums}
+  .stats b{color:var(--text);font-weight:600}
+  .recent{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;min-height:26px}
+  .chip{font-family:"Share Tech Mono",monospace;font-size:14px;background:#15171b;border:1px solid var(--line);
+    padding:3px 9px;border-radius:8px;color:#c9ced6}
+
+  /* the whole mat is one touch surface */
+  .mat{position:relative;align-items:stretch;justify-content:center;touch-action:none;cursor:pointer;
+    transition:background .1s,border-color .1s}
+  .mat.hold{background:linear-gradient(180deg,#3d2226,#2a1a1d);border-color:var(--red)}
+  .mat.ready{background:linear-gradient(180deg,#1f3f2a,#163020);border-color:var(--green)}
+  .mat.running{background:linear-gradient(180deg,#1b1d22,#15171b)}
+  .lcd-wrap{display:flex;flex-direction:column;gap:12px;justify-content:center;width:100%;max-width:900px;margin:0 auto}
+  .hint{text-align:center;font-size:14px;color:var(--muted);letter-spacing:.04em;min-height:20px}
+  .light{width:16px;height:16px;border-radius:50%;background:#333;display:inline-block;vertical-align:middle;margin-right:8px;border:2px solid #0c0c0e}
+  .light.red{background:var(--red);box-shadow:0 0 12px var(--red)}
+  .light.green{background:var(--green);box-shadow:0 0 14px var(--green)}
+  .reset{position:absolute;right:14px;bottom:14px;height:44px;padding:0 18px;border-radius:22px;
+    border:1px solid #444a55;background:#2d3139;font-size:12px;font-weight:800;letter-spacing:.1em;color:#cfd3da}
+  .reset:active{transform:scale(.96)}
+  .mat.running .reset{opacity:.25}
+
+  /* settings sheet */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s}
+  .scrim.open{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:#181a1f;
+    border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:8px 18px 28px;
+    transform:translateY(105%);transition:transform .25s ease;-webkit-user-select:text;user-select:text}
+  .sheet.open{transform:none}
+  .grab{width:44px;height:5px;border-radius:3px;background:#3c414b;margin:6px auto 12px}
+  .sheet h2{font-size:18px;margin:4px 0 14px}
+  .sheet h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #24272e;font-size:15px}
+  .row small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{background:none;border:0;padding:8px 12px;font-size:13px;font-weight:600;color:var(--muted)}
+  .seg button.sel{background:var(--accent);color:#04121f}
+  .switch{width:50px;height:30px;border-radius:15px;background:#3a3e47;border:0;position:relative;flex:none}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+  .switch.on{background:var(--green)}
+  .switch.on::after{left:23px}
+  input[type=range]{width:150px;accent-color:var(--accent)}
+  .debug{font-family:"Share Tech Mono",monospace;font-size:13px;background:#0f1013;border:1px solid var(--line);
+    border-radius:10px;padding:10px 12px;color:#9fe3b6;white-space:pre-wrap}
+  ol{padding-left:20px;margin:6px 0;line-height:1.55;font-size:14px;color:#cdd1d8}
+  ol b{color:#fff}
+  .note{font-size:13px;color:var(--muted);line-height:1.5}
+  .btn{background:#2a2e36;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-weight:600;font-size:14px}
+  .btn.danger{color:#ff8a8a}
+  .btn.primary{background:var(--accent);color:#04121f;border:0}
+
+  /* sizes follow the shorter side, so it fits upright and sideways */
+  .time{font-size:min(19vw,26vh,170px)}
+  @media (orientation:landscape) and (max-height:520px){
+    .top{padding:6px 14px 0}
+    .mat{margin:4px 10px 8px;padding:8px 14px;gap:6px}
+    .lcd-wrap{gap:6px}
+    .lcd{padding:4px 14px 4px;min-height:calc(min(15vw,34vh,170px)*1.05 + 20px)}
+    .time{font-size:min(15vw,34vh,170px)}
+    .recent{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">PHONE<span>MAT</span></div>
+  <div class="spacer"></div>
+  <button class="pill" id="sigPill" aria-pressed="false"><span class="dot"></span><span id="sigText">Not connected</span></button>
+  <button class="icon-btn" id="openSettings" aria-label="Settings">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</div>
+
+<div class="mat" id="mat">
+  <div class="lcd-wrap">
+    <div class="lcd" id="lcd">
+      <div class="time" id="time">0:00.00</div>
+      <div class="state" id="stateTxt">Place both hands</div>
+    </div>
+    <div class="stats"><span>Best <b id="best">–</b></span><span>Ao5 <b id="ao5">–</b></span><span>Ao12 <b id="ao12">–</b></span><span>Solves <b id="count">0</b></span></div>
+    <div class="recent" id="recent"></div>
+    <div class="hint"><span class="light" id="light"></span><span id="hint">Touch and hold anywhere</span></div>
+  </div>
+  <button class="reset" id="resetBtn">RESET</button>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Settings">
+  <div class="grab"></div>
+  <h2>Settings</h2>
+
+  <div class="row"><div>Connect to csTimer by<small id="linkNote">Bluetooth needs the PhoneMat Android app</small></div>
+    <div class="seg" id="linkSeg"><button data-l="cable">Cable</button><button data-l="bt">Bluetooth</button></div></div>
+  <div class="row"><div>Connection on<small id="linkSub">Same as tapping the button at the top</small></div><button class="switch" id="sigSwitch" aria-label="Connection on"></button></div>
+  <div class="row"><div>Signal volume<small>Keep phone volume at max too</small></div><input type="range" id="vol" min="10" max="100" value="90"></div>
+  <div class="row"><div>Timer model<small>Gen 3 = 0.01 s, Gen 4 = 0.001 s</small></div>
+    <div class="seg" id="genSeg"><button data-g="3" class="sel">Gen 3</button><button data-g="4">Gen 4</button></div></div>
+  <div class="row"><div>Invert polarity<small>Try this if csTimer shows no signal</small></div><button class="switch" id="invSwitch" aria-label="Invert polarity"></button></div>
+  <div class="row"><div>Hide time while solving<small>Shows "Solving…" and reveals your time when you stop</small></div><button class="switch" id="hideSwitch" aria-label="Hide time while solving"></button></div>
+  <div class="row" style="flex-wrap:wrap"><div>Number font</div>
+    <div class="seg fontSeg" id="fontSeg">
+      <button data-f="Inter" data-w="700" style="font-family:Inter">1:23</button>
+      <button data-f="Rubik" data-w="500" style="font-family:Rubik">1:23</button>
+      <button data-f="JetBrains Mono" data-w="500" style="font-family:'JetBrains Mono'">1:23</button>
+      <button data-f="Orbitron" data-w="600" style="font-family:Orbitron">1:23</button>
+      <button data-f="Share Tech Mono" data-w="400" style="font-family:'Share Tech Mono'">1:23</button>
+    </div></div>
+  <div class="row"><div>Hold time before green<small>How long both hands must rest</small></div>
+    <div class="seg" id="holdSeg"><button data-h="300">0.3s</button><button data-h="550" class="sel">0.55s</button><button data-h="1000">1s</button></div></div>
+
+  <h3>Live status</h3>
+  <div class="debug" id="debug">Signal off</div>
+
+  <h3>Connect by Bluetooth (Android app)</h3>
+  <ol>
+    <li>Choose <b>Bluetooth</b> above, then tap <b>Not connected</b> at the top. It turns amber while it waits.</li>
+    <li>On the computer, open csTimer in <b>Chrome or Edge</b> → <b>Settings → Timer → Entering in times with → Bluetooth timer</b>.</li>
+    <li>In the pop-up list, pick your phone and press <b>Pair</b>. The button at the top turns green.</li>
+  </ol>
+  <h3>Connect by cable</h3>
+  <ol>
+    <li>Use a <b>3.5 mm audio cable</b> from the phone's headphone output (USB-C / Lightning headphone adapter is fine) to the computer's <b>microphone input</b>. On laptops with one combo jack, use a headset splitter and plug into the mic side, or use a cheap USB sound card.</li>
+    <li>Turn the phone volume <b>all the way up</b>, and turn off silent mode on iPhone.</li>
+    <li>Choose <b>Cable</b> above, then tap <b>Not connected</b> at the top so it turns green.</li>
+    <li>On the computer, open csTimer → <b>Settings → Timer → Entering in times with → Stackmat timer</b>, then pick the mic input the cable is plugged into and allow microphone access.</li>
+  </ol>
+  <p class="note">Then touch and hold anywhere, wait for green, let go to start, and touch again to stop. csTimer saves the time.</p>
+  <p class="note">No signal? Try <b>Invert polarity</b>, raise the volume, try Gen 3 vs Gen 4, and check the computer isn't applying mic "noise suppression" or "auto gain". You can also use PhoneMat on its own without csTimer; your times are saved on this phone.</p>
+  <p class="note">On a computer, hold <b>Space</b> or the mouse button instead of touching.</p>
+
+  <h3>Times</h3>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button class="btn" id="copyTimes">Copy times</button>
+    <button class="btn danger" id="clearTimes">Clear session</button>
+    <button class="btn primary" id="closeSettings">Done</button>
+  </div>
+  <p class="note" id="copyMsg"></p>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  // ---------- Stackmat protocol ----------
+  // Packet: [status][M][S][S][s][s]([m])[checksum]\n\r  at 1200 baud, 8N1, LSB first.
+  // status: 'I' idle, 'A' ready (green), 'C' both hands, 'L'/'R' one hand, ' ' running, 'S' stopped.
+  // checksum = 64 + sum of digits. Gen 4 adds a thousandths digit (10 bytes total).
+  const BAUD = 1200, GAP_BITS = 24, MAX_MS = 599999;
+
+  function packetBytes(header, ms, gen4){
+    ms = Math.max(0, Math.min(MAX_MS, Math.floor(ms)));
+    const min = Math.floor(ms / 60000);
+    const sec = Math.floor((ms % 60000) / 1000);
+    const cs  = Math.floor((ms % 1000) / 10);
+    const d = [min, Math.floor(sec/10), sec%10, Math.floor(cs/10), cs%10];
+    if (gen4) d.push(ms % 10);
+    const sum = d.reduce((a,b)=>a+b, 0);
+    return [header.charCodeAt(0), ...d.map(x=>48+x), 64+sum, 10, 13];
+  }
+  // 1 = mark (idle level), 0 = space
+  function packetBits(bytes){
+    const bits = [];
+    for (let i=0;i<GAP_BITS;i++) bits.push(1);
+    for (const b of bytes){
+      bits.push(0);
+      for (let k=0;k<8;k++) bits.push((b>>k)&1);
+      bits.push(1);
+    }
+    return bits;
+  }
+  window.__stackmat = {packetBytes, packetBits}; // for testing
+
+  // ---------- settings ----------
+  const store = {
+    get(k,d){ try{ const v = localStorage.getItem("phonemat."+k); return v===null?d:JSON.parse(v);}catch(e){return d;} },
+    set(k,v){ try{ localStorage.setItem("phonemat."+k, JSON.stringify(v)); }catch(e){} }
+  };
+  const cfg = {
+    vol: store.get("vol", 90),
+    gen4: store.get("gen4", false),
+    invert: store.get("invert", false),
+    hold: store.get("hold", 550),
+    hide: store.get("hide", true),
+    font: store.get("font", "Inter"),
+    link: store.get("link", window.PhoneMatBLE ? "bt" : "cable")
+  };
+  let times = store.get("times", []);
+
+  // ---------- timer state ----------
+  const S = {mode:"idle", time:0, startAt:0, left:false, right:false,
+             arming:false, armAt:0, green:false, needRelease:false};
+  const now = () => performance.now();
+
+  // GAN Smart Timer states as csTimer reads them over Bluetooth
+  const GAN = {GET_SET:1, HANDS_OFF:2, RUNNING:3, STOPPED:4, RESET:5, HANDS_ON:6, FINISHED:7};
+  let lastEv = "–";
+  function ev(state, ms){
+    lastEv = Object.keys(GAN).find(k => GAN[k] === state) + (state === GAN.STOPPED ? " " + fmt(ms, true) : "");
+    if (btOn && window.PhoneMatBLE){ try{ window.PhoneMatBLE.send(state, ms|0); }catch(e){} }
+  }
+
+  function update(){
+    const t = now(), both = S.left && S.right, any = S.left || S.right;
+    if (S.mode === "running"){
+      const el = t - S.startAt;
+      if (both || el >= MAX_MS){
+        S.time = Math.min(MAX_MS, Math.floor(el));
+        if (!cfg.gen4) S.time = Math.floor(S.time/10)*10;
+        S.mode = "stopped"; S.needRelease = true;
+        ev(GAN.STOPPED, S.time); ev(GAN.FINISHED, S.time);
+        addTime(S.time);
+      }
+    } else {
+      if (!any) S.needRelease = false;
+      if (both && !S.needRelease && !S.arming){
+        if (S.mode === "stopped"){ S.mode = "idle"; S.time = 0; ev(GAN.RESET, 0); }
+        S.arming = true; S.armAt = t; S.green = false;
+        ev(GAN.HANDS_ON, 0);
+      }
+      if (S.arming && both && !S.green && t - S.armAt >= cfg.hold){ S.green = true; ev(GAN.GET_SET, 0); }
+      if (S.arming && !both){
+        if (S.green){ S.mode = "running"; S.startAt = t; ev(GAN.RUNNING, 0); }
+        else ev(GAN.HANDS_OFF, 0);
+        S.arming = false; S.green = false;
+      }
+    }
+  }
+  function header(){
+    if (S.mode === "running") return " ";
+    if (S.mode === "stopped") return "S";
+    if (S.green) return "A";
+    if (S.left && S.right) return "C";
+    if (S.left) return "L";
+    if (S.right) return "R";
+    return "I";
+  }
+  function currentMs(){
+    return S.mode === "running" ? Math.min(MAX_MS, Math.floor(now() - S.startAt)) : S.time;
+  }
+  function reset(){
+    if (S.mode === "running") return;
+    S.mode = "idle"; S.time = 0; S.arming = false; S.green = false;
+    ev(GAN.RESET, 0);
+  }
+
+  // ---------- audio output ----------
+  let btOn = false, btStatus = "off";
+  let actx = null, node = null, sigOn = false, pkt = null, pktPos = 0, pktCount = 0, lastPkt = null;
+  let silentEl = null;
+
+  function buildPacketSamples(){
+    update();
+    const h = header(), ms = currentMs();
+    const bytes = packetBytes(h, ms, cfg.gen4);
+    lastPkt = {h, ms};
+    pktCount++;
+    const bits = packetBits(bytes);
+    const sr = actx.sampleRate;
+    const n = Math.round(bits.length * sr / BAUD);
+    const out = new Float32Array(n);
+    const sign = cfg.invert ? -1 : 1;
+    for (let j=0;j<n;j++){
+      const bi = Math.min(bits.length-1, Math.floor(j * BAUD / sr));
+      out[j] = (bits[bi] ? 1 : -1) * sign;
+    }
+    return out;
+  }
+
+  async function startSignal(){
+    try{
+      if (navigator.audioSession) { try{ navigator.audioSession.type = "playback"; }catch(e){} }
+      // iOS: playing an <audio> element routes Web Audio past the silent switch
+      if (!silentEl){
+        silentEl = document.createElement("audio");
+        silentEl.setAttribute("playsinline","");
+        silentEl.loop = true;
+        silentEl.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+      }
+      silentEl.play().catch(()=>{});
+      if (!actx){
+        const AC = window.AudioContext || window.webkitAudioContext;
+        actx = new AC();
+        node = actx.createScriptProcessor(2048, 1, 2);
+        node.onaudioprocess = (e) => {
+          const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1);
+          const g = sigOn ? cfg.vol/100 : 0;
+          for (let i=0;i<L.length;i++){
+            if (!pkt || pktPos >= pkt.length){ pkt = buildPacketSamples(); pktPos = 0; }
+            const v = pkt[pktPos++] * g;
+            L[i] = v; R[i] = v;
+          }
+        };
+        node.connect(actx.destination);
+      }
+      await actx.resume();
+      sigOn = true;
+      requestWake();
+    }catch(err){
+      sigOn = false;
+      alertMsg("Couldn't start audio: " + err.message);
+    }
+    renderSig();
+  }
+  function stopSignal(){
+    sigOn = false;
+    if (actx) actx.suspend();
+    if (silentEl) silentEl.pause();
+    renderSig();
+  }
+  function toggleSignal(){ sigOn ? stopSignal() : startSignal(); }
+
+  let wake = null;
+  async function requestWake(){
+    try{ if ("wakeLock" in navigator) wake = await navigator.wakeLock.request("screen"); }catch(e){}
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && sigOn) requestWake();
+  });
+
+  // ---------- times ----------
+  function addTime(ms){
+    times.push(ms);
+    if (times.length > 500) times = times.slice(-500);
+    store.set("times", times);
+    renderStats();
+  }
+  function fmt(ms, gen4 = cfg.gen4){
+    const m = Math.floor(ms/60000), s = Math.floor((ms%60000)/1000);
+    const frac = gen4 ? String(ms%1000).padStart(3,"0") : String(Math.floor((ms%1000)/10)).padStart(2,"0");
+    return m ? m + ":" + String(s).padStart(2,"0") + "." + frac : s + "." + frac;
+  }
+  function short(ms){
+    const m = Math.floor(ms/60000), s = (ms%60000)/1000;
+    const dec = cfg.gen4 ? 3 : 2;
+    const t = (Math.floor(s * Math.pow(10,dec)) / Math.pow(10,dec)).toFixed(dec);
+    return m ? m + ":" + t.padStart(dec+3,"0") : t;
+  }
+  function avg(n){
+    if (times.length < n) return null;
+    const a = times.slice(-n).sort((x,y)=>x-y);
+    const trim = Math.ceil(n*0.05);
+    const mid = a.slice(trim, n-trim);
+    return Math.round(mid.reduce((x,y)=>x+y,0)/mid.length);
+  }
+  const $ = id => document.getElementById(id);
+  function renderStats(){
+    $("count").textContent = times.length;
+    $("best").textContent = times.length ? short(Math.min(...times)) : "–";
+    const a5 = avg(5), a12 = avg(12);
+    $("ao5").textContent = a5 === null ? "–" : short(a5);
+    $("ao12").textContent = a12 === null ? "–" : short(a12);
+    $("recent").innerHTML = times.slice(-6).reverse().map(t => `<span class="chip">${short(t)}</span>`).join("");
+  }
+
+  // ---------- UI ----------
+  const mat = $("mat");
+  let lastState = "";
+  function frame(){
+    update();
+    const h = header();
+    const hiding = cfg.hide && S.mode === "running";
+    const tEl = $("time");
+    tEl.classList.toggle("solving", hiding);
+    tEl.textContent = hiding ? "Solving…" : fmt(currentMs());
+    const holding = S.arming && !S.green;
+    mat.classList.toggle("hold", holding);
+    mat.classList.toggle("ready", S.green);
+    mat.classList.toggle("running", S.mode === "running");
+    $("light").className = "light" + (S.green ? " green" : holding ? " red" : "");
+    const lcd = $("lcd");
+    lcd.classList.toggle("ready", S.green);
+    lcd.classList.toggle("hold", holding);
+    const label = {
+      " ":"Running", "S":"Stopped", "A":"Ready", "C":"Hold…", "L":"Hold…", "R":"Hold…", "I":"Ready to scramble"
+    }[h];
+    const hint = {
+      " ":"Touch anywhere to stop", "S":"Let go, then touch and hold for the next solve",
+      "A":"Let go to start", "C":"Keep holding…", "I":"Touch and hold anywhere"
+    }[h] || "Keep holding…";
+    if (label + hint !== lastState){ $("stateTxt").textContent = label; $("hint").textContent = hint; lastState = label + hint; }
+    if (cfg.link === "bt"){
+      $("debug").textContent = !window.PhoneMatBLE
+        ? "Bluetooth only works in the PhoneMat Android app.\nWeb pages can't act as a Bluetooth timer."
+        : `Bluetooth: ${btOn ? btStatus : "off"}\nLast event sent: ${lastEv}`;
+    } else if (sigOn && lastPkt){
+      $("debug").textContent =
+        `Sending  '${lastPkt.h === " " ? "␣" : lastPkt.h}'  ${fmt(lastPkt.ms)}\n` +
+        `${cfg.gen4 ? "Gen 4 (10-byte)" : "Gen 3 (9-byte)"} · ${actx.sampleRate} Hz · ${pktCount} packets`;
+    } else if (!sigOn) $("debug").textContent = "Cable signal off – tap the switch above to start.";
+    requestAnimationFrame(frame);
+  }
+
+  function renderSig(){
+    let on, wait = false, text;
+    if (cfg.link === "bt"){
+      const conn = btOn && btStatus.startsWith("connected");
+      on = conn; wait = btOn && !conn;
+      text = !btOn ? "Bluetooth off" : conn ? "Connected" : "Waiting for csTimer";
+    } else {
+      on = sigOn; text = sigOn ? "Cable on" : "Cable off";
+    }
+    if (!on && !wait && cfg.link === "bt" && !btOn) text = "Not connected";
+    if (!on && cfg.link === "cable" && !sigOn) text = "Not connected";
+    $("sigPill").classList.toggle("on", on);
+    $("sigPill").classList.toggle("wait", wait);
+    $("sigPill").setAttribute("aria-pressed", on || wait);
+    $("sigText").textContent = text;
+    $("sigSwitch").classList.toggle("on", cfg.link === "bt" ? btOn : sigOn);
+    document.querySelectorAll("#linkSeg button").forEach(b => b.classList.toggle("sel", b.dataset.l === cfg.link));
+    $("linkNote").textContent = window.PhoneMatBLE ? "Bluetooth or headphone cable" : "Bluetooth needs the PhoneMat Android app";
+  }
+
+  // One touch surface: any finger on the mat counts as "hands on".
+  const resetBtn = $("resetBtn");
+  const isMatTouch = t => mat.contains(t.target) && !resetBtn.contains(t.target);
+  let touching = false, mouseDown = false, spaceDown = false;
+  function applyHands(){
+    const on = touching || mouseDown || spaceDown;
+    S.left = on; S.right = on;
+    update();
+  }
+  function onTouch(e){
+    let on = false, ours = false;
+    for (const t of e.touches) if (isMatTouch(t)) on = true;
+    for (const t of e.changedTouches) if (isMatTouch(t)) ours = true;
+    if (ours && e.cancelable) e.preventDefault();
+    touching = on;
+    applyHands();
+  }
+  ["touchstart","touchmove","touchend","touchcancel"].forEach(ev =>
+    document.addEventListener(ev, onTouch, {passive:false}));
+
+  mat.addEventListener("mousedown", e => { if (resetBtn.contains(e.target)) return; mouseDown = true; applyHands(); });
+  window.addEventListener("mouseup", () => { mouseDown = false; applyHands(); });
+  window.addEventListener("keydown", e => {
+    if (e.code === "Space"){ e.preventDefault(); spaceDown = true; applyHands(); }
+    if (e.code === "Escape") reset();
+  });
+  window.addEventListener("keyup", e => { if (e.code === "Space"){ spaceDown = false; applyHands(); } });
+  window.addEventListener("blur", () => { spaceDown = mouseDown = false; applyHands(); });
+  // rotating the phone shouldn't leave a phantom touch
+  window.addEventListener("orientationchange", () => { touching = false; applyHands(); });
+
+  $("resetBtn").addEventListener("click", reset);
+  function startBT(){
+    if (!window.PhoneMatBLE){
+      alertMsg("Bluetooth only works in the PhoneMat Android app – web pages can't act as a Bluetooth timer. Use Cable here, or install the app.");
+      return;
+    }
+    btOn = true; btStatus = "starting";
+    try{ window.PhoneMatBLE.start(); }catch(e){ btOn = false; }
+    requestWake(); renderSig();
+  }
+  function stopBT(){
+    btOn = false; btStatus = "off";
+    try{ window.PhoneMatBLE && window.PhoneMatBLE.stop(); }catch(e){}
+    renderSig();
+  }
+  // called by the Android app: "off", "advertising", "connected:<name>", "error:<message>"
+  window.onBleStatus = (st) => {
+    btStatus = String(st);
+    if (btStatus === "off" || btStatus.startsWith("error")) btOn = false;
+    if (btStatus.startsWith("error")) alertMsg(btStatus.slice(6));
+    renderSig();
+  };
+  function toggleLink(){
+    if (cfg.link === "bt") btOn ? stopBT() : startBT();
+    else toggleSignal();
+  }
+  $("sigPill").addEventListener("click", toggleLink);
+  $("sigSwitch").addEventListener("click", toggleLink);
+  $("linkSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b || b.dataset.l === cfg.link) return;
+    if (cfg.link === "bt" && btOn) stopBT();
+    if (cfg.link === "cable" && sigOn) stopSignal();
+    cfg.link = b.dataset.l; store.set("link", cfg.link); renderSig();
+  });
+
+  // settings sheet
+  const openSheet = () => { $("sheet").classList.add("open"); $("scrim").classList.add("open"); };
+  const closeSheet = () => { $("sheet").classList.remove("open"); $("scrim").classList.remove("open"); };
+  $("openSettings").addEventListener("click", openSheet);
+  $("closeSettings").addEventListener("click", closeSheet);
+  $("scrim").addEventListener("click", closeSheet);
+
+  $("vol").value = cfg.vol;
+  $("vol").addEventListener("input", e => { cfg.vol = +e.target.value; store.set("vol", cfg.vol); });
+  function renderSeg(){
+    document.querySelectorAll("#genSeg button").forEach(b => b.classList.toggle("sel", (b.dataset.g === "4") === cfg.gen4));
+    document.querySelectorAll("#holdSeg button").forEach(b => b.classList.toggle("sel", +b.dataset.h === cfg.hold));
+    $("invSwitch").classList.toggle("on", cfg.invert);
+    $("hideSwitch").classList.toggle("on", cfg.hide);
+    document.querySelectorAll("#fontSeg button").forEach(b => {
+      const sel = b.dataset.f === cfg.font;
+      b.classList.toggle("sel", sel);
+      if (sel){
+        document.documentElement.style.setProperty("--timeFont", `"${b.dataset.f}"`);
+        document.documentElement.style.setProperty("--timeWeight", b.dataset.w);
+      }
+    });
+  }
+  $("hideSwitch").addEventListener("click", () => { cfg.hide = !cfg.hide; store.set("hide", cfg.hide); renderSeg(); });
+  $("fontSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    cfg.font = b.dataset.f; store.set("font", cfg.font); renderSeg();
+  });
+  $("genSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    cfg.gen4 = b.dataset.g === "4"; store.set("gen4", cfg.gen4); renderSeg(); renderStats();
+  });
+  $("holdSeg").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    cfg.hold = +b.dataset.h; store.set("hold", cfg.hold); renderSeg();
+  });
+  $("invSwitch").addEventListener("click", () => { cfg.invert = !cfg.invert; store.set("invert", cfg.invert); renderSeg(); });
+
+  function alertMsg(m){ $("copyMsg").textContent = m; openSheet(); }
+  $("copyTimes").addEventListener("click", async () => {
+    const txt = times.map(t => short(t)).join("\n");
+    try{ await navigator.clipboard.writeText(txt); $("copyMsg").textContent = `Copied ${times.length} times.`; }
+    catch(e){ $("copyMsg").textContent = "Copy was blocked by the browser."; }
+  });
+  let clearArmed = false;
+  $("clearTimes").addEventListener("click", () => {
+    if (!clearArmed){ clearArmed = true; $("clearTimes").textContent = "Tap again to clear";
+      setTimeout(()=>{ clearArmed=false; $("clearTimes").textContent="Clear session"; }, 2500); return; }
+    times = []; store.set("times", times); renderStats(); clearArmed = false;
+    $("clearTimes").textContent = "Clear session"; $("copyMsg").textContent = "Session cleared.";
+  });
+  document.addEventListener("contextmenu", e => e.preventDefault());
+
+  renderSeg(); renderStats(); renderSig(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
